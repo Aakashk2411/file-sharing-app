@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Secure Vault</title>
+
+  <style>
+    body {
+      margin: 0;
+      height: 100vh;
+      background: linear-gradient(135deg, #000000, #1a1a1a);
+      font-family: "Segoe UI", sans-serif;
+      color: #facc15;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .container {
+      background: #0f0f0f;
+      padding: 30px;
+      border-radius: 16px;
+      width: 360px;
+      box-shadow: 0 0 30px rgba(250, 204, 21, 0.2);
+      border: 1px solid #facc15;
+    }
+
+    h2 {
+      text-align: center;
+      margin-bottom: 20px;
+      color: #facc15;
+    }
+
+    input, select {
+      width: 100%;
+      padding: 10px;
+      margin-top: 10px;
+      border-radius: 8px;
+      border: none;
+      background: #1f1f1f;
+      color: #facc15;
+    }
+
+    button {
+      width: 100%;
+      padding: 10px;
+      margin-top: 15px;
+      border-radius: 8px;
+      border: none;
+      background: #facc15;
+      color: black;
+      font-weight: bold;
+      cursor: pointer;
+      transition: 0.3s;
+    }
+
+    button:hover {
+      background: #eab308;
+    }
+
+    .link-box {
+      display: flex;
+      margin-top: 10px;
+    }
+
+    .link-box input {
+      flex: 1;
+      margin-right: 5px;
+    }
+
+    .timer-container {
+      position: relative;
+      width: 140px;
+      margin: 25px auto;
+    }
+
+    svg {
+      transform: rotate(-90deg);
+    }
+
+    #timerText {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 18px;
+      font-weight: bold;
+      color: #facc15;
+    }
+
+    .success {
+      text-align: center;
+      margin-top: 10px;
+      color: #4ade80;
+    }
+  </style>
+</head>
+
+<body>
+
+<div class="container">
+  <h2>🔐 Secure Vault</h2>
+
+  <form id="uploadForm">
+    <input type="file" name="file" required />
+    <input type="text" name="password" placeholder="Password" />
+
+    <select name="expiry">
+      <option value="1">1 minute</option>
+      <option value="2">2 minutes</option>
+      <option value="5">5 minutes</option>
+      <option value="10">10 minutes</option>
+    </select>
+
+    <button type="submit">Upload File</button>
+  </form>
+  <div id="progressContainer" style="display:none; margin-top:15px;">
+  <div style="background:#333; border-radius:10px; overflow:hidden;">
+    <div id="progressBar" style="height:10px; width:0%; background:#facc15;"></div>
+  </div>
+  <p id="progressText">0%</p>
+</div>
+
+  <div id="result"></div>
+</div>
+
+<script>
+const form = document.getElementById("uploadForm");
+
+form.addEventListener("submit", (e) => {
+  e.preventDefault();
+
+  const formData = new FormData(form);
+  const xhr = new XMLHttpRequest();
+
+  const progressContainer = document.getElementById("progressContainer");
+  const progressBar = document.getElementById("progressBar");
+  const progressText = document.getElementById("progressText");
+
+  progressContainer.style.display = "block";
+
+  xhr.upload.addEventListener("progress", (e) => {
+    if (e.lengthComputable) {
+      const percent = Math.round((e.loaded / e.total) * 100);
+
+      progressBar.style.width = percent + "%";
+      progressText.innerText = percent + "%";
+    }
+  });
+
+  xhr.onload = function () {
+    const data = JSON.parse(xhr.responseText);
+
+    document.getElementById("result").innerHTML = `
+      <p class="success">✅ Upload Complete</p>
+
+      <div class="link-box">
+        <input type="text" value="${data.downloadLink}" id="linkInput" readonly />
+        <button onclick="copyLink()">Copy</button>
+      </div>
+
+      <div class="timer-container">
+        <svg width="140" height="140">
+          <circle cx="70" cy="70" r="60"
+            stroke="#333" stroke-width="8" fill="none"/>
+          <circle id="progressCircle" cx="70" cy="70" r="60"
+            stroke="#facc15" stroke-width="8" fill="none"
+            stroke-dasharray="377"
+            stroke-dashoffset="0"
+            stroke-linecap="round"/>
+        </svg>
+        <div id="timerText"></div>
+      </div>
+    `;
+
+    // ✅ use backend expiry
+    startCountdownFromBackend(data.expiresAt);
+  };
+
+  xhr.open("POST", "/upload");
+  xhr.send(formData);
+});
+
+// ⏳ Circular countdown
+function startCountdownFromBackend(expiresAt) {
+  const circle = document.getElementById("progressCircle");
+  const text = document.getElementById("timerText");
+
+  const radius = 60;
+  const circumference = 2 * Math.PI * radius;
+
+  const totalTime = Math.floor((expiresAt - Date.now()) / 1000);
+
+  const interval = setInterval(() => {
+    const remaining = Math.floor((expiresAt - Date.now()) / 1000);
+
+    if (remaining <= 0) {
+      clearInterval(interval);
+      text.innerText = "Expired";
+      circle.style.strokeDashoffset = circumference;
+      return;
+    }
+
+    const min = Math.floor(remaining / 60);
+    const sec = remaining % 60;
+
+    text.innerText = `${min}:${sec.toString().padStart(2, "0")}`;
+
+    const progress = remaining / totalTime;
+    circle.style.strokeDashoffset = circumference * (1 - progress);
+
+  }, 1000);
+}
+
+// 📋 Copy link
+function copyLink() {
+  const input = document.getElementById("linkInput");
+  navigator.clipboard.writeText(input.value);
+
+  alert("Copied ✔️");
+}
+</script>
+
+</body>
+</html>
